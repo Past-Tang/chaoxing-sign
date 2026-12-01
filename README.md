@@ -2,72 +2,68 @@
 
 <img src="assets/logo.svg" alt="Chaoxing Auto-Sign" width="600">
 
-<br/>
-<br/>
+# Chaoxing Auto-Sign
 
-**学习通自动签到工具**
+**超星学习通自动签到工具 · App/Web 双接口防频繁 · Cookie 持久化 · PushPlus 微信通知**
 
-*双接口防频繁 | 自动更新 Cookie | 微信推送通知*
+<p>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.6%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python"/></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-16a34a?style=flat-square" alt="Apache 2.0"/></a>
+  <img src="https://img.shields.io/badge/Status-Archived-64748b?style=flat-square" alt="Archived"/>
+</p>
 
-[![Python](https://img.shields.io/badge/Python-3.x-blue.svg)](https://www.python.org/)
-[![License](https://img.shields.io/badge/License-Apache_2.0-green.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/Status-Archived-lightgrey.svg)]()
+<p>
+  <a href="#核心特性">核心特性</a> ·
+  <a href="#工作原理">工作原理</a> ·
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#技术细节">技术细节</a> ·
+  <a href="#免责声明">免责声明</a>
+</p>
 
 </div>
 
 ---
 
-> **此仓库已归档，不再维护。** 仅作为 Python 网络自动化的学习参考。
+> [!NOTE]
+> **此仓库已归档，不再维护。** 仅保留作为 Python 网络自动化、双接口容错与 Cookie 生命周期管理的学习参考。
 
-## 概述
+## 核心特性
 
-针对超星学习通平台的自动签到脚本。通过调用学习通 App 端和 Web 端两套 API，实现签到活动的自动检测与完成。当 App 接口触发频率限制时，自动切换到 Web 接口，保证签到成功率。
-
-### 功能特性
-
-- **自动签到** -- 定时轮询课程活动，检测到签到任务后自动完成
-- **双接口切换** -- App API 被限频时自动切换 Web API，提高稳定性
-- **Cookie 管理** -- 自动登录获取 Cookie，本地持久化，失效后自动重新获取
-- **微信推送** -- 通过 PushPlus 将签到结果推送到微信
-- **课程过滤** -- 支持指定目录下的课程，避免无关课程干扰
+- **自动签到**：定时轮询课程活动，发现签到任务后自动完成。
+- **双接口容错**：App API 触发频率限制时自动降级至 Web API 解析，保障稳定性。
+- **Cookie 持久化**：自动登录并缓存到 `cookie.txt`，失效后自动重新认证。
+- **PushPlus 微信推送**：签到完成后即时发送通知到微信。
+- **指定课程过滤**：支持筛选指定课程目录，减少无效轮询。
 
 ---
 
 ## 工作原理
 
-```
-登录 (App API)  -->  获取 Cookie  -->  持久化到 cookie.txt
-                                          |
-                                          v
-                                    获取课程列表
-                                          |
-                                          v
-                              轮询每门课的活动列表
-                                    /          \
-                            App API              Web API (备用)
-                           (频繁时自动切换)          |
-                                    \          /
-                                     检测签到活动
-                                          |
-                                          v
-                                    发送签到请求
-                                          |
-                                          v
-                                  PushPlus 微信通知
+```mermaid
+flowchart TD
+    A["登录 (App API)"] --> B["获取 Cookie 并持久化至 cookie.txt"]
+    B --> C[获取课程列表]
+    C --> D[轮询每门课的活动列表]
+    D -->|正常| E[App API 端点]
+    D -->|触发限频自动切换| F[Web API 备用端点]
+    E --> G[检测进行中的签到活动]
+    F --> G
+    G --> H[发送签到请求]
+    H --> I[PushPlus 微信通知]
 ```
 
 ---
 
-## 使用方法
+## 快速开始
 
 ### 环境要求
 
 | 要求 | 说明 |
-|:---|:---|
-| Python | >= 3.6 |
-| 依赖库 | requests, lxml |
+| :--- | :--- |
+| Python | `>= 3.6` |
+| 依赖库 | `requests`, `lxml` |
 
-### 安装
+### 安装与运行
 
 ```bash
 git clone https://github.com/Past-Tang/chaoxing-sign.git
@@ -75,9 +71,7 @@ cd chaoxing-sign
 pip install requests lxml
 ```
 
-### 配置
-
-编辑 `chaoxing-sign.py` 顶部的用户区参数：
+编辑 [`chaoxing-sign.py`](chaoxing-sign.py) 顶部的用户配置区：
 
 ```python
 name = ""       # 学习通账号（手机号）
@@ -95,7 +89,7 @@ token = ""      # PushPlus Token（可选，用于微信推送）
 
 </details>
 
-### 运行
+启动脚本：
 
 ```bash
 python chaoxing-sign.py
@@ -105,24 +99,27 @@ python chaoxing-sign.py
 
 ## 技术细节
 
-### 双接口机制
+### 双接口切换机制
 
 | 接口 | 端点 | 特点 |
-|:---|:---|:---|
-| App API | `mobilelearn.chaoxing.com/ppt/activeAPI/taskactivelist` | 数据完整，但有频率限制 |
+| :--- | :--- | :--- |
+| App API | `mobilelearn.chaoxing.com/ppt/activeAPI/taskactivelist` | 数据结构完整，存在频率限制 |
 | Web API | `mobilelearn.chaoxing.com/widget/pcpick/stu/index` | 备用接口，通过 HTML 解析提取活动 |
-
-当 App API 返回"频繁"提示时，脚本自动切换到 Web API 继续工作。
 
 ### Cookie 生命周期
 
-```
-首次运行 --> 无 cookie.txt --> 调用登录 API --> 保存 Cookie (有效期 30 天)
-后续运行 --> 读取 cookie.txt --> 验证有效性 --> 失效则重新登录
+```mermaid
+flowchart LR
+    S[启动脚本] --> Q{本地存在 cookie.txt ?}
+    Q -->|否| L[调用登录 API] --> SV["保存 Cookie（有效期 30 天）"]
+    Q -->|是| RD[读取本地 Cookie] --> V{校验有效性}
+    V -->|有效| RUN[进入轮询]
+    V -->|失效| L
+    SV --> RUN
 ```
 
 ---
 
 ## 免责声明
 
-本项目仅供技术学习和研究目的。使用自动化脚本可能违反平台服务条款，由此产生的任何后果由使用者自行承担。
+本项目基于 [Apache 2.0 License](LICENSE) 开源，仅供技术学习与研究。使用自动化脚本可能违反平台服务条款，由此产生的任何后果由使用者自行承担。
